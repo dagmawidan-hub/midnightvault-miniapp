@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#10131b">
+  <title>Get your video</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <!-- Replace YOUR_TADS_APP_KEY after adding this Mini App in TADS. -->
+  <script src="https://w.tads.me/widget.js" data-app="YOUR_TADS_APP_KEY"></script>
+  <style>
+    :root { color-scheme: dark; font-family: Inter, system-ui, -apple-system, Segoe UI, sans-serif; }
+    * { box-sizing: border-box; }
+    body { margin:0; min-height:100vh; background:#10131b; color:#f5f7fb; display:grid; place-items:center; padding:22px; }
+    main { width:min(100%,430px); background:#1a1f2b; border:1px solid #30394b; border-radius:22px; padding:26px 22px; text-align:center; box-shadow:0 18px 55px #0005; }
+    .mark { width:58px;height:58px;margin:0 auto 18px;border-radius:18px;background:#28334a;display:grid;place-items:center;font-size:27px; }
+    h1 { font-size:22px; margin:0 0 10px; }
+    p { color:#b7c0d0; line-height:1.55; margin:0 0 22px; font-size:14px; }
+    button { width:100%; border:0; border-radius:13px; padding:16px 18px; font-weight:750; font-size:15px; cursor:pointer; }
+    #watch { background:#477cf5; color:white; }
+    #watch:disabled { opacity:.55; cursor:not-allowed; }
+    #status { min-height:42px; margin:16px 0 0; font-size:13px; color:#b7c0d0; }
+    .small { margin-top:15px; font-size:11px; color:#7f8ba0; }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="mark">▶</div>
+    <h1>Watch an ad to get the video</h1>
+    <p>Complete the advertisement. Once TADS confirms the rewarded view, the bot will send your video in this Telegram chat.</p>
+    <button id="watch">WATCH AD</button>
+    <div id="status" role="status">Ready when you are.</div>
+    <div class="small">The video is delivered by the Telegram bot after server verification.</div>
+  </main>
+  <script>
+    // Replace YOUR_TADS_WIDGET_ID after creating a Fullscreen Banner widget in TADS.
+    const WIDGET_ID = "YOUR_TADS_WIDGET_ID";
+    const button = document.getElementById("watch");
+    const statusBox = document.getElementById("status");
+    const tg = window.Telegram?.WebApp;
+    tg?.ready();
+    tg?.expand();
+
+    let controller = null;
+    let loading = false;
+
+    async function getController() {
+      if (controller) return controller;
+      if (!window.tads?.ads?.init) {
+        throw new Error("TADS did not load. Check your app key and open this app inside Telegram.");
+      }
+      controller = await window.tads.ads.init({
+        placement: WIDGET_ID,
+        type: "FULLSCREEN_REWARDED",
+        onShowReward: () => {
+          statusBox.textContent = "Ad view recorded. Waiting for TADS server confirmation and video delivery…";
+          button.disabled = true;
+        },
+        onAdsNotFound: () => {
+          statusBox.textContent = "No advertisement is available right now. Please try again later.";
+          button.disabled = false;
+        }
+      });
+      return controller;
+    }
+
+    button.addEventListener("click", async () => {
+      if (loading) return;
+      loading = true;
+      button.disabled = true;
+      statusBox.textContent = "Loading advertisement…";
+      try {
+        const ad = await getController();
+        await ad.showAd();
+        statusBox.textContent = "Advertisement opened. Complete it and wait for the bot message.";
+      } catch (error) {
+        statusBox.textContent = error?.message || "Could not load the advertisement. Try again.";
+        button.disabled = false;
+        controller = null;
+      } finally {
+        loading = false;
+      }
+    });
+  </script>
+</body>
+</html>
